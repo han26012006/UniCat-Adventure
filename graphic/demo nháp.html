@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Happy Birthday — Ngọc Hân</title>
+<style>
+  :root{
+    --bg:#05060a;
+    --accent:#9be7ff;
+    --white:#ffffff;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#061028 0%, #1a0b2e 60%);font-family: "Inter", system-ui, sans-serif;color:var(--white);}
+  .wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;}
+  /* canvas container */
+  .stage{position:relative;width:100%;max-width:900px;height:220px;border-radius:16px;overflow:hidden;background:rgba(0,0,0,0.7);box-shadow:0 10px 30px rgba(0,0,0,0.5);}
+  canvas{width:100%;height:100%;display:block;}
+  /* overlay for centered phrase */
+  .center-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+  .center-text .big{font-weight:800;letter-spacing:2px;font-size:48px;color:transparent;-webkit-text-stroke:1px rgba(255,255,255,0.06);mix-blend-mode:screen;}
+  /* Next screens */
+  .screen{width:100%;max-width:900px;background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));border-radius:14px;padding:20px;box-sizing:border-box;box-shadow:0 8px 24px rgba(0,0,0,0.45);display:none;flex-direction:column;gap:12px;}
+  .screen.show{display:flex;}
+  .name{font-size:40px;font-weight:800;text-align:center;}
+  .wish{font-size:18px;background:rgba(255,255,255,0.03);padding:12px;border-radius:10px;}
+  /* gallery */
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;}
+  .gallery img{width:100%;height:120px;object-fit:cover;border-radius:8px;display:block;}
+  /* controls */
+  .controls{display:flex;gap:8px;justify-content:center;}
+  .btn{background:linear-gradient(90deg,#ff9cc3,#9be7ff);border:none;padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer;color:#05060a;}
+  /* small instructions */
+  .hint{opacity:0.7;font-size:13px;text-align:center;margin-top:6px;}
+  @media (max-width:480px){
+    .stage{height:180px;}
+    .center-text .big{font-size:34px;}
+    .name{font-size:30px;}
+    .gallery img{height:90px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <!-- STAGE: matrix animation -->
+  <div class="stage" id="stage">
+    <canvas id="matrix"></canvas>
+    <div class="center-text" id="centerText">
+      <div class="big" id="matrixPhrase">HAPPY<br>BIRTHDAY</div>
+    </div>
+  </div>
+
+  <!-- Name screen -->
+  <div class="screen" id="nameScreen">
+    <div style="text-align:center;">
+      <div style="font-size:13px;opacity:0.8">To the one who's special...</div>
+      <div class="name" id="recipientName">NGỌC HÂN</div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="toWish">Hiện lời chúc</button>
+      <button class="btn" id="toGallery">Hiện ảnh</button>
+    </div>
+  </div>
+
+  <!-- Wish screen -->
+  <div class="screen" id="wishScreen">
+    <div style="text-align:center;">
+      <div style="font-size:13px;opacity:0.8">Lời chúc</div>
+      <div class="wish" id="wishText">
+        Chúc Ngọc Hân một tuổi mới thật rực rỡ — nhiều niềm vui, sức khoẻ và thành công. Luôn là phiên bản tuyệt nhất của chính mình ❤️
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="backFromWish">Quay lại tên</button>
+      <button class="btn" id="openGalleryFromWish">Xem ảnh</button>
+    </div>
+  </div>
+
+  <!-- Gallery -->
+  <div class="screen" id="galleryScreen">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div style="font-weight:700;">Ảnh kỷ niệm</div>
+      <div style="font-size:13px;opacity:0.8">Swipe / Click để xem</div>
+    </div>
+    <div class="gallery" id="gallery">
+      <!-- Put your images here. Replace src with your image paths -->
+      <img src="images/photo1.jpg" alt="img1">
+      <img src="images/photo2.jpg" alt="img2">
+      <img src="images/photo3.jpg" alt="img3">
+      <img src="images/photo4.jpg" alt="img4">
+      <img src="images/photo5.jpg" alt="img5">
+      <img src="images/photo6.jpg" alt="img6">
+    </div>
+
+    <div class="controls">
+      <button class="btn" id="backFromGallery">Quay lại</button>
+    </div>
+  </div>
+
+  <div class="hint">(Mở file trên điện thoại để giống như video; sửa nội dung/ảnh trong code nếu cần.)</div>
+</div>
+
+<script>
+/* ===== Matrix canvas + big phrase "HAPPY BIRTHDAY" rendering =====
+   - draws falling characters
+   - draws big "HAPPY BIRTHDAY" by mapping to pixels of an offscreen canvas text
+   - fades out after a while and shows next screen
+*/
+(function(){
+  const canvas = document.getElementById('matrix');
+  const ctx = canvas.getContext('2d');
+  const DPR = window.devicePixelRatio || 1;
+  function resize(){
+    canvas.width = canvas.clientWidth * DPR;
+    canvas.height = canvas.clientHeight * DPR;
+    ctx.scale(DPR, DPR);
+  }
+  resize();
+  window.addEventListener('resize', ()=>{
+    // reset scale cleanly
+    ctx.setTransform(1,0,0,1,0,0);
+    resize();
+  });
+
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#¥&*()⁂♥︎♡♪";
+  const fontSize = 14;
+  const columns = Math.floor(canvas.clientWidth / (fontSize * 0.8));
+  const drops = new Array(columns).fill(0).map((_,i)=>Math.random()*canvas.clientHeight);
+
+  // create offscreen canvas with big text to sample pixels
+  const off = document.createElement('canvas');
+  const offCtx = off.getContext('2d');
+  const OW = Math.max(300, canvas.clientWidth);
+  const OH = canvas.clientHeight;
+  off.width = OW;
+  off.height = OH;
+  // draw large text we want to appear
+  function drawTextMask(){
+    offCtx.clearRect(0,0,OW,OH);
+    offCtx.fillStyle = 'black';
+    offCtx.fillRect(0,0,OW,OH);
+    const txt = "HAPPY BIRTHDAY";
+    offCtx.font = "bold 120px Arial";
+    offCtx.textAlign = "center";
+    offCtx.textBaseline = "middle";
+    offCtx.fillStyle = "white";
+    offCtx.fillText(txt, OW/2, OH/2 - 10);
+    // downscale sampling for map
+  }
+  drawTextMask();
+
+  // sample pixels to produce coordinates of the white letters
+  const img = offCtx.getImageData(0,0,OW,OH).data;
+  const letterCoords = [];
+  const step = 6; // sampling step -> controls resolution of big text
+  for(let y=0;y<OH;y+=step){
+    for(let x=0;x<OW;x+=step){
+      const i = (y*OW + x) * 4;
+      const alpha = img[i+3];
+      if(alpha > 128){
+        // transform to stage coordinates
+        const sx = (x / OW) * canvas.clientWidth;
+        const sy = (y / OH) * canvas.clientHeight;
+        letterCoords.push({x: sx, y: sy});
+      }
+    }
+  }
+
+  // draw loop
+  let frame = 0;
+  let showDuration = 380; // frames to keep matrix on before transition
+  function draw(){
+    ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
+
+    // semi-transparent background to create tail effect
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(0,0,canvas.clientWidth,canvas.clientHeight);
+
+    // draw falling chars
+    ctx.font = fontSize + "px monospace";
+    for(let i=0;i<drops.length;i++){
+      const x = i * (fontSize * 0.8);
+      const y = drops[i];
+
+      const ch = letters.charAt(Math.floor(Math.random() * letters.length));
+      // color: mix of green-ish and cyan
+      ctx.fillStyle = 'rgba(155,231,255,0.85)';
+      ctx.fillText(ch, x, y);
+
+      // move drop
+      drops[i] = y > canvas.clientHeight + Math.random()*100 ? 0 : y + fontSize * (0.6 + Math.random()*0.9);
+    }
+
+    // overlay the big-letter dots using sampled coords
+    // pick a subset to draw brighter
+    const maxDots = Math.min(letterCoords.length, 800);
+    for(let i=0;i<maxDots;i++){
+      const p = letterCoords[(i + Math.floor(frame/2)) % letterCoords.length];
+      // pulse alpha
+      const a = 0.4 + 0.6 * Math.abs(Math.sin((frame + i) * 0.03));
+      ctx.fillStyle = `rgba(255,255,255,${a})`;
+      ctx.fillRect(p.x - 3, p.y - 6, 6, 12);
+    }
+
+    frame++;
+    if(frame < showDuration){
+      requestAnimationFrame(draw);
+    } else {
+      // begin fade out then show name screen
+      startTransitionToName();
+    }
+  }
+  requestAnimationFrame(draw);
+
+  // fade-out effect and show name screen
+  function startTransitionToName(){
+    const stage = document.getElementById('stage');
+    stage.style.transition = 'opacity 1.2s ease';
+    stage.style.opacity = '0';
+    setTimeout(()=>{
+      stage.style.display = 'none';
+      showNameScreen();
+    }, 1200);
+  }
+})();
+
+/* ===== UI transitions and simple controls ===== */
+function showNameScreen(){
+  document.getElementById('nameScreen').classList.add('show');
+}
+function showWishScreen(){
+  document.getElementById('nameScreen').classList.remove('show');
+  document.getElementById('wishScreen').classList.add('show');
+}
+function showGalleryScreen(){
+  document.getElementById('nameScreen').classList.remove('show');
+  document.getElementById('wishScreen').classList.remove('show');
+  document.getElementById('galleryScreen').classList.add('show');
+}
+function backToNameFromWish(){
+  document.getElementById('wishScreen').classList.remove('show');
+  document.getElementById('nameScreen').classList.add('show');
+}
+function backFromGallery(){
+  document.getElementById('galleryScreen').classList.remove('show');
+  document.getElementById('nameScreen').classList.add('show');
+}
+
+// hooks
+document.getElementById('toWish').addEventListener('click', showWishScreen);
+document.getElementById('toGallery').addEventListener('click', showGalleryScreen);
+document.getElementById('backFromWish').addEventListener('click', backToNameFromWish);
+document.getElementById('openGalleryFromWish').addEventListener('click', showGalleryScreen);
+document.getElementById('backFromGallery').addEventListener('click', backFromGallery);
+
+/* ===== Easy customization helpers ===== */
+// If you want to programmatically change the name/wish text, you can do:
+window.setRecipient = function(name){
+  document.getElementById('recipientName').textContent = name.toUpperCase();
+};
+// set wish text
+window.setWish = function(text){
+  document.getElementById('wishText').textContent = text;
+};
+// Add images by editing the HTML gallery <img> tags or dynamically via JS:
+window.setGallery = function(urls){
+  const g = document.getElementById('gallery');
+  g.innerHTML = '';
+  urls.forEach(u=>{
+    const img = document.createElement('img');
+    img.src = u;
+    g.appendChild(img);
+  });
+};
+
+// Pre-set the name to Ngọc Hân (already set in HTML)
+// Example usage if you want to change from console:
+// setRecipient('Ngọc Hân');
+// setWish('Chúc mừng sinh nhật...');
+// setGallery(['images/a.jpg','images/b.jpg']);
+</script>
+
+</body>
+</html>
